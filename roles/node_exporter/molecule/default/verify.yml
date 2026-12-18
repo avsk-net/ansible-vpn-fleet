@@ -1,0 +1,17 @@
+---
+- name: Verify node_exporter
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Anonymous request is rejected
+      ansible.builtin.uri: {url: "http://127.0.0.1:9100/metrics", status_code: 401}
+    - name: Authenticated request works and exposes node metrics
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:9100/metrics"
+        user: scraper
+        password: "molecule-only-password"
+        force_basic_auth: true
+        return_content: true
+      register: v_metrics
+      no_log: true
+      failed_when: "'node_cpu_seconds_total' not in v_metrics.content"

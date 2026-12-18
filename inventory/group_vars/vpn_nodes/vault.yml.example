@@ -1,0 +1,5 @@
+---
+# `make init` generates the real, encrypted inventory/group_vars/vpn_nodes/vault.yml
+# (gitignored). This file documents its shape. Never commit real values.
+vault_node_exporter_password: "change-me"
+vault_wireguard_preshared_key: "base64-32-bytes-from-wg-genpsk"

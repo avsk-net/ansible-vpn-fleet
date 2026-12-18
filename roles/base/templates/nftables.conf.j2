@@ -1,0 +1,34 @@
+#!/usr/sbin/nft -f
+# {{ ansible_managed }}
+# Manage ONLY our own table. Never `flush ruleset`: it would also wipe rules owned by
+# other tools (Docker's embedded-DNS NAT in the lab, kube-proxy/Cilium/WireGuard-quick elsewhere).
+add table inet filter
+flush table inet filter
+
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iif lo accept
+    ip protocol icmp accept
+    ip6 nexthdr icmpv6 accept
+{% if base_firewall_tcp_ports %}
+    tcp dport { {{ base_firewall_tcp_ports | join(', ') }} } accept
+{% endif %}
+{% for rule in base_firewall_tcp_restricted %}
+    ip saddr {{ rule.src }} tcp dport {{ rule.port }} accept
+{% endfor %}
+{% if base_firewall_udp_ports %}
+    udp dport { {{ base_firewall_udp_ports | join(', ') }} } accept
+{% endif %}
+  }
+  chain forward {
+    type filter hook forward priority 0; policy drop;
+{% if 'wireguard' in group_names or wireguard_enabled | default(false) %}
+    ct state established,related accept
+    iifname "wg0" accept
+{% endif %}
+  }
+  chain output { type filter hook output priority 0; policy accept; }
+}

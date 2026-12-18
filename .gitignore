@@ -1,0 +1,9 @@
+.lab/
+inventory/group_vars/vpn_nodes/vault.yml
+inventory/group_vars/vpn_nodes/peers.yml
+.venv/
+__pycache__/
+.pytest_cache/
+*.retry
+.ansible/
+molecule/**/.cache/

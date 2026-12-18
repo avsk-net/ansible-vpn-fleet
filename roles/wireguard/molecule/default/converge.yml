@@ -1,0 +1,10 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: true
+  vars:
+    vault_wireguard_preshared_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="   # lab-only dummy
+    wireguard_enabled: true
+    wireguard_peers:
+      - {name: c1, public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", allowed_ip: 10.200.0.1/32}
+  roles: [base, wireguard]

@@ -1,0 +1,66 @@
+---
+- name: Install node_exporter
+  ansible.builtin.apt:
+    name: [prometheus-node-exporter]
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  tags: [node_exporter, packages]
+
+- name: Config directory
+  ansible.builtin.file:
+    path: /etc/prometheus
+    state: directory
+    owner: root
+    group: prometheus
+    mode: "0750"
+  tags: [node_exporter, config]
+
+- name: Web config with basic auth
+  ansible.builtin.template:
+    src: web.yml.j2
+    dest: /etc/prometheus/node_exporter_web.yml
+    owner: root
+    group: prometheus
+    mode: "0640"
+  no_log: "{{ not (debug_secrets | default(false)) }}"
+  notify: Restart node_exporter
+  tags: [node_exporter, config]
+
+- name: Point the service at the web config and the fleet-only listen address
+  ansible.builtin.lineinfile:
+    path: /etc/default/prometheus-node-exporter
+    regexp: '^ARGS='
+    line: 'ARGS="--web.listen-address=:{{ node_exporter_port }} --web.config.file=/etc/prometheus/node_exporter_web.yml"'
+  notify: Restart node_exporter
+  tags: [node_exporter, config]
+
+- name: Enable and start
+  ansible.builtin.systemd:
+    name: prometheus-node-exporter
+    enabled: true
+    state: started
+  tags: [node_exporter, service]
+
+- name: Flush handlers so the health gate tests the final config
+  ansible.builtin.meta: flush_handlers
+
+- name: Health gate - metrics reachable with credentials, rejected without
+  tags: [node_exporter, health]
+  block:
+    - name: Authenticated scrape succeeds
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ node_exporter_port }}/metrics"
+        user: "{{ node_exporter_basic_auth_user }}"
+        password: "{{ node_exporter_basic_auth_password }}"
+        force_basic_auth: true
+        return_content: false
+      no_log: true
+      register: node_exporter_scrape
+      retries: 5
+      delay: 2
+      until: node_exporter_scrape.status == 200
+    - name: Anonymous scrape is rejected
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ node_exporter_port }}/metrics"
+        status_code: 401

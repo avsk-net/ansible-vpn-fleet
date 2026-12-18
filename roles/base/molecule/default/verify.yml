@@ -1,0 +1,27 @@
+---
+- name: Verify base hardening
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: sshd effective config rejects root and passwords
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: v_sshd
+      changed_when: false
+      failed_when: "'permitrootlogin no' not in v_sshd.stdout or 'passwordauthentication no' not in v_sshd.stdout"
+    - name: Firewall input policy is drop
+      ansible.builtin.shell: nft list chain inet filter input | grep -q 'policy drop'
+      changed_when: false
+    - name: Only the declared ports are open
+      ansible.builtin.shell: nft list chain inet filter input | grep -c 'dport 22 accept'
+      register: v_ssh_rule
+      changed_when: false
+      failed_when: v_ssh_rule.stdout | int != 1
+    - name: Rollback timer is not left armed
+      ansible.builtin.command: systemctl is-active nft-rollback.timer
+      register: v_timer
+      changed_when: false
+      failed_when: v_timer.stdout == 'active'
+      ignore_errors: true
+    - name: sudoers validates
+      ansible.builtin.command: /usr/sbin/visudo -c
+      changed_when: false

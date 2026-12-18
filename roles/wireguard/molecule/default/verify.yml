@@ -1,0 +1,23 @@
+---
+- name: Verify wireguard
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Interface is up and listens on 51820
+      ansible.builtin.command: wg show wg0 listen-port
+      register: v_port
+      changed_when: false
+      failed_when: v_port.stdout | trim != '51820'
+    - name: Peer is configured
+      ansible.builtin.shell: wg show wg0 peers | wc -l
+      register: v_peers
+      changed_when: false
+      failed_when: v_peers.stdout | int != 1
+    - name: Private key file is root-only
+      ansible.builtin.stat: {path: /etc/wireguard/server.key}
+      register: v_key
+      failed_when: v_key.stat.mode != '0600'
+    - name: Config file is root-only
+      ansible.builtin.stat: {path: /etc/wireguard/wg0.conf}
+      register: v_conf
+      failed_when: v_conf.stat.mode != '0600'

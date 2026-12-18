@@ -1,0 +1,71 @@
+---
+- name: Install WireGuard tooling
+  ansible.builtin.apt:
+    name: [wireguard-tools]
+    state: present
+    install_recommends: false   # recommends pull in a kernel image + initramfs (130 MB)
+    update_cache: true
+    cache_valid_time: 3600
+  tags: [wireguard, packages]
+
+- name: Generate the server private key on the host (it never leaves the host or enters Git)
+  ansible.builtin.shell: umask 077 && wg genkey > /etc/wireguard/server.key
+  args:
+    creates: /etc/wireguard/server.key
+    executable: /bin/bash
+  tags: [wireguard, keys]
+
+- name: Derive the public key (published to the controller for client configs)
+  ansible.builtin.shell: wg pubkey < /etc/wireguard/server.key
+  args: {executable: /bin/bash}
+  register: wireguard_public_key
+  changed_when: false
+  tags: [wireguard, keys]
+
+- name: Read private key for templating
+  ansible.builtin.slurp:
+    src: /etc/wireguard/server.key
+  register: wireguard_private_key
+  no_log: true
+  tags: [wireguard, config]
+
+- name: Render the interface config
+  ansible.builtin.template:
+    src: wg0.conf.j2
+    dest: "/etc/wireguard/{{ wireguard_interface }}.conf"
+    mode: "0600"
+  no_log: true
+  register: wireguard_conf
+  tags: [wireguard, config]
+
+- name: Enable IPv4 forwarding
+  ansible.posix.sysctl:
+    name: net.ipv4.ip_forward
+    value: "1"
+    sysctl_set: true
+    state: present
+    reload: true
+  # In the lab, containers get this sysctl at `docker run` (netns sysctls are read-only afterwards).
+  when: ansible_virtualization_type | default('') != 'docker'
+  tags: [wireguard, sysctl]
+
+- name: Bring the interface up at boot and now
+  ansible.builtin.systemd:
+    name: "wg-quick@{{ wireguard_interface }}"
+    enabled: true
+    state: started
+  tags: [wireguard, service]
+
+- name: Apply peer changes without dropping existing tunnels
+  ansible.builtin.shell: wg syncconf {{ wireguard_interface }} <(wg-quick strip {{ wireguard_interface }})
+  args: {executable: /bin/bash}
+  when: wireguard_conf is changed  # noqa: no-handler (needs ordering after the service start)
+  changed_when: true
+  tags: [wireguard, config]
+
+- name: Health gate - interface exists and listens on the expected port
+  ansible.builtin.command: wg show {{ wireguard_interface }} listen-port
+  register: wireguard_health
+  changed_when: false
+  failed_when: wireguard_health.stdout | trim != wireguard_port | string
+  tags: [wireguard, health]

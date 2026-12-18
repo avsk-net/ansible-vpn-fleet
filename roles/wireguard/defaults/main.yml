@@ -1,0 +1,11 @@
+---
+wireguard_port: 51820
+wireguard_interface: wg0
+# Each region gets its own /16, each node a /24 inside it: 10.<region_id>.<node>.0/24
+wireguard_region_ids: {nl: 10, de: 20, sg: 30, us: 40, fi: 50, jp: 60}
+wireguard_node_index: "{{ (inventory_hostname.split('-')[-1] | int) }}"
+wireguard_address: "10.{{ wireguard_region_ids[region] }}.{{ wireguard_node_index }}.1/24"
+# Client peers: [{name, public_key, allowed_ip}]. Public keys are not secret.
+wireguard_peers: []
+# Shared PSK for post-quantum hardening; comes from ansible-vault.
+wireguard_preshared_key: "{{ vault_wireguard_preshared_key }}"

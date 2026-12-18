@@ -1,0 +1,6 @@
+---
+node_exporter_port: 9100
+node_exporter_user: prometheus
+# bcrypt hash is derived from the vault-held password at run time
+node_exporter_basic_auth_user: scraper
+node_exporter_basic_auth_password: "{{ vault_node_exporter_password }}"

@@ -1,0 +1,40 @@
+---
+# Rolling fleet deploy.
+#   1. canary hosts (first node of each region) go first, alone
+#   2. the rest roll out in batches; each batch must pass health gates
+#   3. > max_fail_percentage failures aborts the whole run before the next batch
+#   0. preflight: any unreachable node aborts the run before a single change is made
+#
+#   Preview:   ansible-playbook playbooks/site.yml --check --diff
+#   One region: ansible-playbook playbooks/site.yml --limit region_nl
+#   One concern: ansible-playbook playbooks/site.yml --tags wireguard
+# Preflight: Ansible does not count UNREACHABLE hosts toward max_fail_percentage, so a dead
+# host would let the rollout carry on. Fail the whole run before anything is changed.
+# To roll out around a known-down host, exclude it on purpose: --limit '!vpn-sg-03'
+- name: Preflight - every targeted node must be reachable
+  hosts: vpn_nodes
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Ping
+      ansible.builtin.ping:
+
+- name: Canary nodes
+  hosts: canary
+  serial: 1
+  max_fail_percentage: 0
+  gather_facts: true
+  roles: [base, wireguard, node_exporter]
+  post_tasks:
+    - name: Post-deploy gates
+      ansible.builtin.import_tasks: ../tasks/post_checks.yml
+
+- name: Remaining fleet in rolling batches
+  hosts: rest
+  serial: ["25%", "50%", "100%"]
+  max_fail_percentage: 20
+  gather_facts: true
+  roles: [base, wireguard, node_exporter]
+  post_tasks:
+    - name: Post-deploy gates
+      ansible.builtin.import_tasks: ../tasks/post_checks.yml

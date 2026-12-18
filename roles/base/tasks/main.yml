@@ -1,0 +1,59 @@
+---
+- name: Install baseline packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+  tags: [base, packages]
+
+- name: Enable and start baseline services
+  ansible.builtin.systemd:
+    name: "{{ item }}"
+    enabled: true
+    state: started
+  # auditd (audit netlink) and chrony (clock) need kernel privileges a container does not have.
+  # On real VMs/bare metal it runs; in the lab we skip it (documented in README).
+  loop: "{{ [] if ansible_virtualization_type | default('') == 'docker' else ['chrony', 'auditd'] }}"
+  tags: [base, services]
+
+- name: Harden sshd (drop-in is validated with `sshd -t`; a bad file is removed, never loaded)
+  tags: [base, ssh]
+  block:
+    - name: Install sshd drop-in
+      ansible.builtin.template:
+        src: sshd_hardening.conf.j2
+        dest: /etc/ssh/sshd_config.d/10-hardening.conf
+        mode: "0644"
+      register: base_sshd_dropin
+
+    - name: Validate the full sshd config
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+      when: base_sshd_dropin is changed  # noqa: no-handler (validation must gate the reload below)
+  rescue:
+    - name: Remove the broken drop-in so the running sshd keeps its last good config
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/10-hardening.conf
+        state: absent
+    - name: Fail loudly
+      ansible.builtin.fail:
+        msg: "sshd config validation failed; drop-in reverted. Nothing was restarted."
+  always:
+    - name: Reload sshd when the drop-in changed and is valid
+      ansible.builtin.systemd:
+        name: ssh
+        state: reloaded
+      when: base_sshd_dropin is changed and base_sshd_dropin is not failed
+
+- name: Sudoers drop-in for ansible user validated with visudo
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/ansible
+    content: "ansible ALL=(ALL) NOPASSWD:ALL\n"
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s
+  tags: [base, sudo]
+
+- name: Firewall
+  ansible.builtin.import_tasks: firewall.yml
+  tags: [base, firewall]

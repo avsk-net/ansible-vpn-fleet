@@ -1,0 +1,11 @@
+---
+base_packages: [chrony, nftables, auditd, unattended-upgrades, curl, ca-certificates]
+base_ssh_allow_users: [ansible]
+base_ssh_port: 22
+# Ports reachable from anywhere. Everything else is dropped (default-deny).
+base_firewall_tcp_ports: [22]
+base_firewall_udp_ports: []
+# Ports open only to a source range (e.g. metrics scraped by Prometheus inside the fleet network).
+base_firewall_tcp_restricted: []
+# Safety net: if a firewall change cuts SSH, the rollback timer restores the previous ruleset.
+base_firewall_rollback_seconds: 60

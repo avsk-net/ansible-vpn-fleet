@@ -1,0 +1,14 @@
+---
+- name: Post-deploy gate - SSH hardening is effective
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: post_sshd
+  changed_when: false
+  failed_when: >
+    'permitrootlogin no' not in post_sshd.stdout or
+    'passwordauthentication no' not in post_sshd.stdout
+
+- name: Post-deploy gate - firewall policy is default-deny
+  ansible.builtin.command: /usr/sbin/nft list chain inet filter input
+  register: post_nft
+  changed_when: false
+  failed_when: "'policy drop' not in post_nft.stdout"

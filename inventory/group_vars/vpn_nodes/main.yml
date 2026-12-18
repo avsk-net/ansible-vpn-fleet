@@ -1,0 +1,5 @@
+---
+base_firewall_udp_ports: ["{{ wireguard_port | default(51820) }}"]
+base_firewall_tcp_restricted:
+  - {port: 9100, src: 172.28.0.0/24}   # metrics only from inside the fleet network
+wireguard_enabled: true
