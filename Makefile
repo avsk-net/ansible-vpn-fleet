@@ -4,7 +4,7 @@ FLEET_SIZE ?= 6
 export FLEET_SIZE
 AP := ansible-playbook
 
-.PHONY: help up init fleet deploy check idempotence test lint molecule status destroy clean
+.PHONY: drill-lockout drill-bad-sshd drill-host-down help up init fleet deploy check idempotence test lint molecule status destroy clean
 help:        ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
@@ -24,10 +24,16 @@ idempotence: ## Prove a second run changes nothing (fails if there are no hosts 
 	if grep -E '^vpn-.*changed=[1-9]' .lab/idempotence.log; then echo "NOT IDEMPOTENT"; exit 1; else echo "idempotent: changed=0 on all $$n hosts"; fi
 test:        ## Unit tests + dependency-free checks
 	python -m pytest -q tests
-lint:        ## yamllint + ansible-lint
+lint: init   ## yamllint + ansible-lint (init creates the lab vault so ansible.cfg resolves)
 	yamllint . && ansible-lint
 molecule:    ## Per-role Molecule tests (converge, idempotence, verify)
 	@for r in base wireguard node_exporter; do (cd roles/$$r && molecule test) || exit 1; done
+drill-lockout:   ## Failure drill: firewall blocks SSH, timer rolls it back
+	scripts/drills.sh lockout
+drill-bad-sshd:  ## Failure drill: invalid sshd config is rejected and reverted
+	scripts/drills.sh bad-sshd
+drill-host-down: ## Failure drill: a dead node aborts the rollout in preflight
+	scripts/drills.sh host-down
 status:      ## Show fleet state
 	scripts/fleet.sh status
 destroy:     ## Tear down the fleet

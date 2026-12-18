@@ -2,7 +2,7 @@
 # Reproduce the failure scenarios from the README. Needs a running fleet (make up).
 # Usage: scripts/drills.sh lockout|bad-sshd|host-down
 set -uo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 PLAY="ansible-playbook playbooks/site.yml"
 
 wait_reachable() {  # host, max polls
