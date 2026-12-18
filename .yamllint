@@ -8,4 +8,8 @@ rules:
   octal-values: {forbid-implicit-octal: true, forbid-explicit-octal: true}
 ignore: |
   .lab/
+  .venv/
+  .ansible/
+  .pytest_cache/
+  node_modules/
   inventory/group_vars/vpn_nodes/vault.yml

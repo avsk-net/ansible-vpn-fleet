@@ -2,5 +2,7 @@
 profile: production
 exclude_paths:
   - .lab/
+  - .venv/
+  - .ansible/
   - .github/
   - roles/*/molecule/
