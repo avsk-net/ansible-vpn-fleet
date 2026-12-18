@@ -3,7 +3,7 @@
   hosts: all
   gather_facts: true
   vars:
-    vault_wireguard_preshared_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="   # lab-only dummy
+    vault_wireguard_preshared_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="   # all-zero test value, not a secret
     wireguard_enabled: true
     wireguard_peers:
       - {name: c1, public_key: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", allowed_ip: 10.200.0.1/32}

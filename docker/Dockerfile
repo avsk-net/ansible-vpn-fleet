@@ -5,11 +5,14 @@ FROM debian:12-slim
 
 ENV container=docker DEBIAN_FRONTEND=noninteractive
 
+# NOTE: the apt package index (/var/lib/apt/lists) is deliberately kept. The apt module skips
+# `apt update` when the lists dir looks recent (always true right after a CI image build), and an
+# empty index then fails with "No package matching ...". Roles must not depend on timestamp luck.
+
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       systemd systemd-sysv dbus openssh-server python3 python3-apt sudo ca-certificates \
       iproute2 iputils-ping procps kmod \
- && rm -rf /var/lib/apt/lists/* \
  && rm -f /lib/systemd/system/multi-user.target.wants/* \
           /etc/systemd/system/*.wants/* \
           /lib/systemd/system/local-fs.target.wants/* \
