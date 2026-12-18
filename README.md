@@ -1,5 +1,7 @@
 # ansible-vpn-fleet
 
+[![ci](https://github.com/avsk-net/ansible-vpn-fleet/actions/workflows/ci.yml/badge.svg)](https://github.com/avsk-net/ansible-vpn-fleet/actions/workflows/ci.yml)
+
 Ansible that provisions and safely rolls out a fleet of WireGuard VPN nodes: hardening,
 VPN service and monitoring, deployed canary-first with health gates. It is the codified
 version of the problem "I run 150+ VPN servers and a bad change must never take them all down."
@@ -50,7 +52,7 @@ Results from this repo, on the 6-node lab fleet.
 | Full-fleet run, second pass | `changed=0` on all 6 hosts (47 s) |
 | `yamllint` + `ansible-lint` (`production` profile) | pass |
 | `pytest` (inventory builder) | 4 passed |
-| GitHub Actions | workflow in `.github/workflows/ci.yml` (actions pinned by SHA, `contents: read`); see the badge/Actions tab for the latest run |
+| GitHub Actions | workflow in `.github/workflows/ci.yml` (actions pinned by SHA, `contents: read`); all five jobs (lint, fleet converge + idempotence, 3x Molecule) green on `main` |
 
 ## Security notes
 * No secrets in Git. `make init` generates the vault password, an encrypted vault file and demo client keys into
