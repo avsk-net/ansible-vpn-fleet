@@ -21,7 +21,6 @@
       register: v_timer
       changed_when: false
       failed_when: v_timer.stdout == 'active'
-      ignore_errors: true
     - name: sudoers validates
       ansible.builtin.command: /usr/sbin/visudo -c
       changed_when: false

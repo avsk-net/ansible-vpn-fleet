@@ -4,7 +4,7 @@ FLEET_SIZE ?= 6
 export FLEET_SIZE
 AP := ansible-playbook
 
-.PHONY: drill-lockout drill-bad-sshd drill-host-down help up init fleet deploy check idempotence test lint molecule status destroy clean
+.PHONY: drill-lockout drill-bad-sshd drill-host-down drill-empty-inventory drills help up init fleet deploy check idempotence test lint molecule status destroy clean
 help:        ## Show targets
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
 
@@ -34,6 +34,10 @@ drill-bad-sshd:  ## Failure drill: invalid sshd config is rejected and reverted
 	scripts/drills.sh bad-sshd
 drill-host-down: ## Failure drill: a dead node aborts the rollout in preflight
 	scripts/drills.sh host-down
+drill-empty-inventory: ## Failure drill: a run with no nodes must fail, not report success
+	scripts/drills.sh empty-inventory
+drills:      ## All failure drills; each one asserts its outcome
+	scripts/drills.sh all
 status:      ## Show fleet state
 	scripts/fleet.sh status
 destroy:     ## Tear down the fleet

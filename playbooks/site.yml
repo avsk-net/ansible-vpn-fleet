@@ -11,6 +11,19 @@
 # Preflight: Ansible does not count UNREACHABLE hosts toward max_fail_percentage, so a dead
 # host would let the rollout carry on. Fail the whole run before anything is changed.
 # To roll out around a known-down host, exclude it on purpose: --limit '!vpn-sg-03'
+# An empty (or fully --limit-ed away) target list makes every later play "skip: no hosts matched" and
+# the run exits 0, which looks like a successful deploy. Refuse that.
+- name: Preflight - there must be nodes to deploy to
+  hosts: localhost
+  gather_facts: false
+  connection: local
+  tasks:
+    - name: Require at least one node in vpn_nodes
+      ansible.builtin.assert:
+        that: groups['vpn_nodes'] | default([]) | length > 0
+        fail_msg: "No hosts in group vpn_nodes: nothing would be deployed. Is the fleet up? (make fleet)"
+        quiet: true
+
 - name: Preflight - every targeted node must be reachable
   hosts: vpn_nodes
   gather_facts: false

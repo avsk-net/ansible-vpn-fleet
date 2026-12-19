@@ -40,7 +40,8 @@ Results from this repo, on the 6-node lab fleet.
 | Scenario | What happened | Fix / guarantee |
 |----------|---------------|-----------------|
 | Firewall change that blocks SSH | Host became unreachable, play failed, host **recovered by itself** after the 20 s rollback timer. The persisted `/etc/nftables.conf` was also restored byte-for-byte (a reboot would not have re-locked it). | [ADR 0003](docs/adr/0003-firewall-rollback-timer.md) |
-| Invalid sshd config (`base_ssh_port=abc`) | `sshd -t` failed, drop-in removed, sshd never restarted, host stayed reachable; next clean run converged. | validate-then-reload in `base` |
+| Invalid sshd config (`base_ssh_port=abc`) | `sshd -t` failed, the play failed, sshd was never asked to reload, host stayed reachable, and the **previous good drop-in was restored byte for byte** (an earlier version deleted it, which left the node on defaults). `make drill-bad-sshd` asserts each of those. | validate-then-reload, restore-on-failure in `base` |
+| Run with no nodes (empty inventory) | An earlier version exited 0 (every play said "no hosts matched", which looks like a success). A first play now fails with "No hosts in group vpn_nodes". `make drill-empty-inventory` asserts it. | guard play in `playbooks/site.yml` |
 | One node down mid-fleet | **First attempt: the run silently skipped it** (the inventory only listed running containers). Then Ansible's `max_fail_percentage` did not count the unreachable host, so the rollout continued. Fixed twice: inventory now lists stopped hosts, and a preflight play with `any_errors_fatal` aborts before any change. `--limit '!host'` rolls out around a known-down host on purpose. | `inventory/docker_fleet.py`, preflight play, unit test |
 | Firewall `flush ruleset` | It wiped Docker's DNS NAT rules in the container, so apt could not resolve names. The role now manages only `table inet filter`. | ADR 0003 |
 
@@ -60,6 +61,9 @@ Results from this repo, on the 6-node lab fleet.
 * WireGuard private keys are created on the node with `umask 077` and never leave it.
 * node_exporter requires basic auth (200 with credentials, 401 without, both asserted in the role).
 * SSH: root login off, password auth off, `AllowUsers`, 3 auth tries.
+
+`make drills` runs all four drills. Each one asserts what it expects (exit codes, messages, file hashes, reachability) and exits
+non-zero if reality differs, instead of printing output for a human to eyeball.
 
 ## Lab limitations (so nothing is hidden)
 * `auditd` and `chrony` need kernel privileges a container does not have. The roles skip them when

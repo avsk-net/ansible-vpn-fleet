@@ -17,34 +17,55 @@
   loop: "{{ [] if ansible_virtualization_type | default('') == 'docker' else ['chrony', 'auditd'] }}"
   tags: [base, services]
 
-- name: Harden sshd (drop-in is validated with `sshd -t`; a bad file is removed, never loaded)
+- name: Harden sshd (validated with `sshd -t`; a bad file is rolled back to the previous good one, never loaded)
   tags: [base, ssh]
   block:
-    - name: Install sshd drop-in
+    - name: Install sshd drop-in (keeps a copy of the previous one)
       ansible.builtin.template:
         src: sshd_hardening.conf.j2
         dest: /etc/ssh/sshd_config.d/10-hardening.conf
         mode: "0644"
+        backup: true  # the copy ends in `~`, which sshd's `Include *.conf` ignores
       register: base_sshd_dropin
 
     - name: Validate the full sshd config
       ansible.builtin.command: /usr/sbin/sshd -t
       changed_when: false
       when: base_sshd_dropin is changed  # noqa: no-handler (validation must gate the reload below)
-  rescue:
-    - name: Remove the broken drop-in so the running sshd keeps its last good config
-      ansible.builtin.file:
-        path: /etc/ssh/sshd_config.d/10-hardening.conf
-        state: absent
-    - name: Fail loudly
-      ansible.builtin.fail:
-        msg: "sshd config validation failed; drop-in reverted. Nothing was restarted."
-  always:
-    - name: Reload sshd when the drop-in changed and is valid
+
+    # Reached only when validation passed: a failure jumps to `rescue` and never gets here.
+    - name: Reload sshd with the validated config
       ansible.builtin.systemd:
         name: ssh
         state: reloaded
-      when: base_sshd_dropin is changed and base_sshd_dropin is not failed
+      when: base_sshd_dropin is changed  # noqa: no-handler (must follow validation inside this block)
+
+    - name: Drop the previous copy, it is no longer needed
+      ansible.builtin.file:
+        path: "{{ base_sshd_dropin.backup_file }}"
+        state: absent
+      when: base_sshd_dropin is changed and base_sshd_dropin.backup_file is defined
+  rescue:
+    - name: Restore the previous drop-in (the running sshd never loaded the bad one)
+      ansible.builtin.copy:
+        src: "{{ base_sshd_dropin.backup_file }}"
+        dest: /etc/ssh/sshd_config.d/10-hardening.conf
+        remote_src: true
+        mode: "0644"
+      when: base_sshd_dropin.backup_file is defined
+    - name: There was no previous drop-in, so remove the broken one
+      ansible.builtin.file:
+        path: /etc/ssh/sshd_config.d/10-hardening.conf
+        state: absent
+      when: base_sshd_dropin.backup_file is not defined
+    - name: Remove the leftover copy
+      ansible.builtin.file:
+        path: "{{ base_sshd_dropin.backup_file }}"
+        state: absent
+      when: base_sshd_dropin.backup_file is defined
+    - name: Fail loudly
+      ansible.builtin.fail:
+        msg: "sshd config validation failed; previous drop-in restored. Nothing was reloaded."
 
 - name: Sudoers drop-in for ansible user validated with visudo
   ansible.builtin.copy:

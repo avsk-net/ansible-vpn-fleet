@@ -15,13 +15,6 @@
     executable: /bin/bash
   tags: [wireguard, keys]
 
-- name: Derive the public key (published to the controller for client configs)
-  ansible.builtin.shell: wg pubkey < /etc/wireguard/server.key
-  args: {executable: /bin/bash}
-  register: wireguard_public_key
-  changed_when: false
-  tags: [wireguard, keys]
-
 - name: Read private key for templating
   ansible.builtin.slurp:
     src: /etc/wireguard/server.key
