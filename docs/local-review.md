@@ -68,11 +68,14 @@ make check            # --check --diff dry run, changes nothing
 
 ## 6. Failure drills (about 3 minutes each)
 ```bash
-make drill-lockout     # firewall blocks SSH, play FAILS, host heals itself after ~20s
-make drill-bad-sshd    # invalid sshd config is rejected, reverted, host stays reachable
-make drill-host-down   # a dead node: preflight aborts before ANY change
+make drill-lockout        # firewall blocks SSH, play FAILS, host heals itself after ~20s
+make drill-bad-sshd       # invalid sshd config is rejected, the PREVIOUS drop-in is restored, host stays reachable
+make drill-host-down      # a dead node: preflight aborts before ANY change
+make drill-empty-inventory # a run with no nodes must fail, not report success
+make drills               # all four
 ```
-Each prints what to expect. These are the stories for "tell me about a failure you designed for".
+Each drill **asserts** its outcome: lines start with `PASS` or `FAIL`, and it ends with `drill ok` (or `DRILL FAILED` and a non-zero exit).
+These are the stories for "tell me about a failure you designed for".
 
 ## 7. Role tests with Molecule (about 5 minutes)
 ```bash
